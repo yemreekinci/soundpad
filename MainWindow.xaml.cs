@@ -11,7 +11,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Threading;
-using Microsoft.Win32;
 using Soundpad.Dialogs;
 using Soundpad.Models;
 using Soundpad.Services;
@@ -64,6 +63,9 @@ public partial class MainWindow : Window
     {
         _config = ConfigService.Load();
 
+        // Apply saved language (defaults to English "en")
+        Loc.Instance.Language = string.IsNullOrWhiteSpace(_config.Language) ? "en" : _config.Language;
+
         foreach (var item in _config.Sounds)
         {
             _sounds.Add(item);
@@ -73,6 +75,7 @@ public partial class MainWindow : Window
         SetupTrayIcon();
 
         _isLoadingUi = true;
+        SelectLanguageCombo(Loc.Instance.Language);
         PopulateDevices();
         ApplyConfigToUi();
         RefreshCategories();
@@ -88,12 +91,25 @@ public partial class MainWindow : Window
 
         if (string.IsNullOrEmpty(_config.VirtualOutputDeviceId))
         {
-            SetStatus("Hazır — Discord'a ses göndermek için 'Discord / Sanal Çıkış' seçin (? Discord Kurulumu).");
+            SetStatus(Loc.Instance["ReadyNoOutput"]);
         }
         else
         {
-            SetStatus($"Hazır — {_sounds.Count} ses yüklü.");
+            SetStatus(Loc.Instance.Format("ReadyCount", _sounds.Count));
         }
+    }
+
+    private void SelectLanguageCombo(string langCode)
+    {
+        foreach (var obj in LanguageCombo.Items)
+        {
+            if (obj is ComboBoxItem item && string.Equals(item.Tag as string, langCode, StringComparison.OrdinalIgnoreCase))
+            {
+                LanguageCombo.SelectedItem = item;
+                return;
+            }
+        }
+        LanguageCombo.SelectedIndex = 0;
     }
 
     private void SetupTrayIcon()
@@ -106,14 +122,21 @@ public partial class MainWindow : Window
             Visible = true
         };
 
-        var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add("Göster", null, (_, _) => RestoreFromTray());
-        menu.Items.Add("Tüm Sesleri Durdur", null, (_, _) => _audio.StopAll());
-        menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("Çıkış", null, (_, _) => ExitApplication());
-
-        _trayIcon.ContextMenuStrip = menu;
+        RebuildTrayMenu();
         _trayIcon.DoubleClick += (_, _) => RestoreFromTray();
+    }
+
+    private void RebuildTrayMenu()
+    {
+        if (_trayIcon == null) return;
+        var oldMenu = _trayIcon.ContextMenuStrip;
+        var menu = new Forms.ContextMenuStrip();
+        menu.Items.Add(Loc.Instance["TrayShow"], null, (_, _) => RestoreFromTray());
+        menu.Items.Add(Loc.Instance["TrayStopAll"], null, (_, _) => _audio.StopAll());
+        menu.Items.Add(new Forms.ToolStripSeparator());
+        menu.Items.Add(Loc.Instance["TrayExit"], null, (_, _) => ExitApplication());
+        _trayIcon.ContextMenuStrip = menu;
+        oldMenu?.Dispose();
     }
 
     [DllImport("kernel32.dll")]
@@ -176,7 +199,7 @@ public partial class MainWindow : Window
             }
         }
 
-        // Smart auto-selection for Monitor (avoid picking VB-Cable as headphones!)
+        // Smart auto-selection for Monitor (avoid picking VB-Cable as headphones)
         if (string.IsNullOrEmpty(_config.MonitorOutputDeviceId))
         {
             var defOut = outputs.FirstOrDefault(d => d.IsDefault && !d.Name.Contains("VB-Audio", StringComparison.OrdinalIgnoreCase))
@@ -184,7 +207,7 @@ public partial class MainWindow : Window
             if (defOut != null) _config.MonitorOutputDeviceId = defOut.Id;
         }
 
-        // Smart auto-selection for Microphone (avoid CABLE Output feedback loop and Steam Streaming!)
+        // Smart auto-selection for Microphone (avoid CABLE Output feedback loop and Steam Streaming)
         bool currentMicInvalid = string.IsNullOrEmpty(_config.MicrophoneDeviceId)
             || inputs.Any(d => string.Equals(d.Id, _config.MicrophoneDeviceId, StringComparison.OrdinalIgnoreCase)
                 && (d.Name.Contains("Steam Streaming", StringComparison.OrdinalIgnoreCase)
@@ -300,7 +323,7 @@ public partial class MainWindow : Window
 
         if (failed > 0)
         {
-            SetStatus($"Uyarı: {failed} kısayol başka bir uygulama tarafından kullanıldığı için kaydedilemedi.");
+            SetStatus(Loc.Instance.Format("HotkeyConflictWarning", failed));
         }
     }
 
@@ -330,14 +353,16 @@ public partial class MainWindow : Window
 
     private void SaveConfig()
     {
+        _config.Language = Loc.Instance.Language;
         _config.Sounds = _sounds.ToList();
         ConfigService.Save(_config);
     }
 
     private void RefreshCategories()
     {
-        var current = CategoryFilterCombo.SelectedItem as string ?? "Tümü";
-        var categories = new List<string> { "Tümü" };
+        var allLabel = Loc.Instance["AllCategories"];
+        var current = CategoryFilterCombo.SelectedItem as string ?? allLabel;
+        var categories = new List<string> { allLabel };
         categories.AddRange(_sounds
             .Select(s => s.Category)
             .Where(c => !string.IsNullOrWhiteSpace(c))
@@ -345,16 +370,17 @@ public partial class MainWindow : Window
             .OrderBy(c => c, StringComparer.OrdinalIgnoreCase));
 
         CategoryFilterCombo.ItemsSource = categories;
-        CategoryFilterCombo.SelectedItem = categories.Contains(current) ? current : "Tümü";
+        CategoryFilterCombo.SelectedItem = categories.Contains(current) ? current : allLabel;
     }
 
     private bool FilterSoundItem(object obj)
     {
         if (obj is not SoundItem item) return false;
 
+        var allLabel = Loc.Instance["AllCategories"];
         var selectedCategory = CategoryFilterCombo.SelectedItem as string;
         if (!string.IsNullOrEmpty(selectedCategory)
-            && !selectedCategory.Equals("Tümü", StringComparison.OrdinalIgnoreCase)
+            && !selectedCategory.Equals(allLabel, StringComparison.OrdinalIgnoreCase)
             && !item.Category.Equals(selectedCategory, StringComparison.OrdinalIgnoreCase))
         {
             return false;
@@ -375,22 +401,22 @@ public partial class MainWindow : Window
     {
         int visibleCount = _soundsView.Cast<object>().Count();
         SoundCountText.Text = visibleCount == _sounds.Count
-            ? $"{_sounds.Count} ses"
-            : $"{visibleCount} / {_sounds.Count} ses";
+            ? Loc.Instance.Format("CountSingle", _sounds.Count)
+            : Loc.Instance.Format("CountFiltered", visibleCount, _sounds.Count);
 
         EmptyStatePanel.Visibility = _sounds.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void UpdateStopHotkeyButtonText()
     {
-        StopHotkeyButton.Content = $"Durdurma Tuşu: {SoundItem.FormatHotkey(_config.StopAllModifiers, _config.StopAllVirtualKey)}";
+        var keyText = SoundItem.FormatHotkey(_config.StopAllModifiers, _config.StopAllVirtualKey);
+        StopHotkeyButton.Content = Loc.Instance.Format("StopHotkeyFormat", keyText);
     }
 
     private void UpdateMicMeter()
     {
         if (!IsVisible) return;
         float peak = _audio.IsMicActive ? _audio.MicPeakLevel : 0f;
-        // Boost visual curve slightly so normal speech fills the meter clearly
         double visual = Math.Clamp(Math.Sqrt(peak) * 1.15, 0, 1);
         MicLevelBar.Width = Math.Round(visual * 86);
     }
@@ -421,13 +447,35 @@ public partial class MainWindow : Window
 
     // --- UI EVENT HANDLERS ---
 
+    private void LanguageCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isLoadingUi) return;
+        if (LanguageCombo.SelectedItem is ComboBoxItem item && item.Tag is string lang)
+        {
+            Loc.Instance.Language = lang;
+            _config.Language = lang;
+
+            _isLoadingUi = true;
+            PopulateDevices();
+            RefreshCategories();
+            _isLoadingUi = false;
+
+            foreach (var s in _sounds) s.RefreshLocalizedProperties();
+            RebuildTrayMenu();
+            UpdateStopHotkeyButtonText();
+            UpdateEmptyStateAndCount();
+            SetStatus(Loc.Instance.Format("ReadyCount", _sounds.Count));
+            SaveConfig();
+        }
+    }
+
     private void AddSounds_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "Ses Efektleri Seç",
+            Title = Loc.Instance["FileDialogTitle"],
             Multiselect = true,
-            Filter = "Ses Dosyaları|*.mp3;*.wav;*.ogg;*.flac;*.m4a;*.aac;*.wma;*.aiff|Tüm Dosyalar|*.*"
+            Filter = Loc.Instance["FileDialogFilter"]
         };
 
         if (dialog.ShowDialog(this) == true)
@@ -452,7 +500,7 @@ public partial class MainWindow : Window
             }
             else if (File.Exists(rawPath))
             {
-                if (AddSingleFile(rawPath, "Genel")) added++;
+                if (AddSingleFile(rawPath, Loc.Instance["DefaultCategory"])) added++;
             }
         }
 
@@ -462,7 +510,7 @@ public partial class MainWindow : Window
             _soundsView.Refresh();
             UpdateEmptyStateAndCount();
             SaveConfig();
-            SetStatus($"{added} yeni ses eklendi.");
+            SetStatus(Loc.Instance.Format("AddedSounds", added));
         }
     }
 
@@ -521,14 +569,14 @@ public partial class MainWindow : Window
         _hotkeys.SetSuspended(true);
         try
         {
-            var dlg = new HotkeyDialog($"Kısayol Ata — {item.Name}", item.HotkeyModifiers, item.HotkeyVirtualKey)
+            var title = Loc.Instance.Format("HotkeyDialogTitle", item.Name);
+            var dlg = new HotkeyDialog(title, item.HotkeyModifiers, item.HotkeyVirtualKey)
             {
                 Owner = this
             };
 
             if (dlg.ShowDialog() == true)
             {
-                // Remove duplicate binding from any other sound
                 if (dlg.SelectedVirtualKey != 0)
                 {
                     foreach (var other in _sounds.Where(s => s.Id != item.Id
@@ -544,7 +592,7 @@ public partial class MainWindow : Window
                 item.HotkeyVirtualKey = dlg.SelectedVirtualKey;
                 RebuildGlobalHotkeys();
                 SaveConfig();
-                SetStatus($"{item.Name} kısayolu güncellendi: {item.HotkeyDisplay}");
+                SetStatus(Loc.Instance.Format("HotkeyUpdated", item.Name, item.HotkeyDisplay));
             }
         }
         finally
@@ -558,7 +606,7 @@ public partial class MainWindow : Window
         _hotkeys.SetSuspended(true);
         try
         {
-            var dlg = new HotkeyDialog("Tümünü Durdur Kısayolu", _config.StopAllModifiers, _config.StopAllVirtualKey)
+            var dlg = new HotkeyDialog(Loc.Instance["StopHotkeyDialogTitle"], _config.StopAllModifiers, _config.StopAllVirtualKey)
             {
                 Owner = this
             };
@@ -603,7 +651,7 @@ public partial class MainWindow : Window
         UpdateEmptyStateAndCount();
         RebuildGlobalHotkeys();
         SaveConfig();
-        SetStatus($"Silindi: {item.Name}");
+        SetStatus(Loc.Instance.Format("DeletedSound", item.Name));
     }
 
     private void ItemVolume_Released(object sender, System.Windows.Input.MouseButtonEventArgs e)
@@ -653,7 +701,7 @@ public partial class MainWindow : Window
         PopulateDevices();
         _isLoadingUi = false;
         ApplyAudioConfiguration();
-        SetStatus("Ses cihazları yenilendi.");
+        SetStatus(Loc.Instance["DevicesRefreshed"]);
     }
 
     private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -685,8 +733,9 @@ public partial class MainWindow : Window
             if (!_trayHintShown && _trayIcon != null)
             {
                 _trayHintShown = true;
-                _trayIcon.ShowBalloonTip(2500, "Soundpad arka planda çalışıyor",
-                    "Kısayollar aktif. Çıkmak için sistem tepsisinden sağ tıklayın.",
+                _trayIcon.ShowBalloonTip(2500,
+                    Loc.Instance["TrayBalloonTitle"],
+                    Loc.Instance["TrayBalloonText"],
                     Forms.ToolTipIcon.Info);
             }
             return;

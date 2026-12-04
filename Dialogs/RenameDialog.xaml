@@ -1,31 +1,31 @@
 <Window x:Class="Soundpad.Dialogs.RenameDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Sesi Düzenle"
-        Width="380" Height="210"
+        xmlns:services="clr-namespace:Soundpad.Services"
+        Title="{Binding [RenameDialogTitle], Source={x:Static services:Loc.Instance}}"
+        Width="400"
+        SizeToContent="Height"
+        MinHeight="230"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
         Background="#2B2D31"
         Foreground="#F2F3F5">
-    <Grid Margin="18">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
+    <StackPanel Margin="20">
+        <TextBlock Text="{Binding [SoundNameLabel], Source={x:Static services:Loc.Instance}}"
+                   Foreground="#B5BAC1" FontSize="12" Margin="0,0,0,5"/>
+        <TextBox x:Name="NameBox" Height="32" Margin="0,0,0,14"/>
 
-        <TextBlock Text="Ses Adı" Foreground="#B5BAC1" FontSize="12" Margin="0,0,0,4"/>
-        <TextBox x:Name="NameBox" Grid.Row="1" Margin="0,0,0,12"/>
+        <TextBlock Text="{Binding [CategoryLabel], Source={x:Static services:Loc.Instance}}"
+                   Foreground="#B5BAC1" FontSize="12" Margin="0,0,0,5"/>
+        <TextBox x:Name="CategoryBox" Height="32" Margin="0,0,0,20"/>
 
-        <TextBlock Grid.Row="2" Text="Kategori (örn. Replik, Meme, Efekt)" Foreground="#B5BAC1" FontSize="12" Margin="0,0,0,4"/>
-        <TextBox x:Name="CategoryBox" Grid.Row="3"/>
-
-        <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right">
-            <Button Content="İptal" Style="{StaticResource DarkButton}" Click="Cancel_Click" Margin="0,0,8,0"/>
-            <Button Content="Kaydet" Style="{StaticResource AccentButton}" Click="Save_Click" IsDefault="True"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="{Binding [Cancel], Source={x:Static services:Loc.Instance}}"
+                    Style="{StaticResource DarkButton}"
+                    Click="Cancel_Click" Margin="0,0,8,0" Padding="16,7" IsCancel="True"/>
+            <Button Content="{Binding [Save], Source={x:Static services:Loc.Instance}}"
+                    Style="{StaticResource AccentButton}"
+                    Click="Save_Click" Padding="18,7" IsDefault="True"/>
         </StackPanel>
-    </Grid>
+    </StackPanel>
 </Window>

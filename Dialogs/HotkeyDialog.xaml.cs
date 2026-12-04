@@ -57,7 +57,7 @@ public partial class HotkeyDialog : Window
     private void UpdatePreview()
     {
         HotkeyPreviewText.Text = SelectedVirtualKey == 0
-            ? "Atanmadı (Bir tuşa basın...)"
+            ? Services.Loc.Instance["HotkeyWait"]
             : SoundItem.FormatHotkey(SelectedModifiers, SelectedVirtualKey);
     }
 

@@ -13,7 +13,7 @@ public sealed class AudioDeviceInfo
         {
             if (string.IsNullOrEmpty(Id)) return Name;
             if (IsVirtualHint) return $"★ {Name}";
-            if (IsDefault) return $"{Name} (Varsayılan)";
+            if (IsDefault) return $"{Name} {Loc.Instance["DeviceDefaultSuffix"]}";
             return Name;
         }
     }

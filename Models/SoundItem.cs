@@ -11,7 +11,7 @@ public class SoundItem : INotifyPropertyChanged
 {
     private string _name = string.Empty;
     private string _filePath = string.Empty;
-    private string _category = "Genel";
+    private string _category = "General";
     private float _volume = 1.0f;
     private uint _hotkeyModifiers;
     private int _hotkeyVirtualKey;
@@ -43,7 +43,7 @@ public class SoundItem : INotifyPropertyChanged
     public string Category
     {
         get => _category;
-        set { if (_category != value) { _category = string.IsNullOrWhiteSpace(value) ? "Genel" : value.Trim(); OnPropertyChanged(); } }
+        set { if (_category != value) { _category = string.IsNullOrWhiteSpace(value) ? Services.Loc.Instance["DefaultCategory"] : value.Trim(); OnPropertyChanged(); } }
     }
 
     /// <summary>Per-clip volume multiplier (0.0 to 2.0).</summary>
@@ -123,9 +123,14 @@ public class SoundItem : INotifyPropertyChanged
     [JsonIgnore]
     public string HotkeyDisplay => FormatHotkey(_hotkeyModifiers, _hotkeyVirtualKey);
 
+    public void RefreshLocalizedProperties()
+    {
+        OnPropertyChanged(nameof(HotkeyDisplay));
+    }
+
     public static string FormatHotkey(uint modifiers, int virtualKey)
     {
-        if (virtualKey == 0) return "Atanmadı";
+        if (virtualKey == 0) return Services.Loc.Instance["HotkeyNone"];
 
         var parts = new System.Collections.Generic.List<string>(4);
         if ((modifiers & 0x0002) != 0) parts.Add("Ctrl");

@@ -4,6 +4,9 @@ namespace Soundpad.Models;
 
 public class AppConfig
 {
+    /// <summary>UI language code: "en" (default) or "tr".</summary>
+    public string Language { get; set; } = "en";
+
     public string? VirtualOutputDeviceId { get; set; }
     public string? MonitorOutputDeviceId { get; set; }
     public string? MicrophoneDeviceId { get; set; }

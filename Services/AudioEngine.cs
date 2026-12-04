@@ -53,7 +53,7 @@ public sealed class AudioEngine : IDisposable
     {
         var list = new List<AudioDeviceInfo>
         {
-            new() { Id = string.Empty, Name = "— Kapalı / Seçilmedi —" }
+            new() { Id = string.Empty, Name = Loc.Instance["DeviceNone"] }
         };
 
         try
@@ -92,7 +92,7 @@ public sealed class AudioEngine : IDisposable
     {
         var list = new List<AudioDeviceInfo>
         {
-            new() { Id = string.Empty, Name = "— Kapalı / Seçilmedi —" }
+            new() { Id = string.Empty, Name = Loc.Instance["DeviceNone"] }
         };
 
         try
@@ -172,7 +172,7 @@ public sealed class AudioEngine : IDisposable
 
             if (_virtualDeviceId != null)
             {
-                _virtualPipeline = TryCreatePipeline(_virtualDeviceId, "Discord / Sanal Çıkış");
+                _virtualPipeline = TryCreatePipeline(_virtualDeviceId, Loc.Instance["LabelVirtualOut"]);
             }
 
             // Avoid opening the exact same device twice if user selected the same output for both
@@ -182,7 +182,7 @@ public sealed class AudioEngine : IDisposable
 
             if (_enableMonitor && _monitorDeviceId != null && !sameDevice)
             {
-                _monitorPipeline = TryCreatePipeline(_monitorDeviceId, "Kulaklık (Monitor)");
+                _monitorPipeline = TryCreatePipeline(_monitorDeviceId, Loc.Instance["LabelMonitorOut"]);
             }
 
             if (_enableMicPassthrough && _micDeviceId != null && _virtualPipeline != null)
@@ -196,7 +196,7 @@ public sealed class AudioEngine : IDisposable
     {
         if (string.IsNullOrWhiteSpace(item.FilePath) || !File.Exists(item.FilePath))
         {
-            StatusChanged?.Invoke($"Dosya bulunamadı: {item.Name}");
+            StatusChanged?.Invoke(Loc.Instance.Format("StatusFileNotFound", item.Name));
             return;
         }
 
@@ -204,7 +204,7 @@ public sealed class AudioEngine : IDisposable
         {
             if (_virtualPipeline == null && _monitorPipeline == null)
             {
-                StatusChanged?.Invoke("Ses çalmak için en az bir çıkış cihazı seçin.");
+                StatusChanged?.Invoke(Loc.Instance["StatusNoOutputDevice"]);
                 return;
             }
 
@@ -245,7 +245,7 @@ public sealed class AudioEngine : IDisposable
             catch (Exception ex)
             {
                 playback.Stop();
-                StatusChanged?.Invoke($"Ses çalınamadı ({item.Name}): {ex.Message}");
+                StatusChanged?.Invoke(Loc.Instance.Format("StatusPlayError", item.Name, ex.Message));
                 return;
             }
 
@@ -254,7 +254,7 @@ public sealed class AudioEngine : IDisposable
                 playback.RemainingTracks = activeTracks;
                 _activePlaybacks.Add(playback);
                 SoundPlayingStateChanged?.Invoke(item.Id, true);
-                StatusChanged?.Invoke($"Çalıyor: {item.Name}");
+                StatusChanged?.Invoke(Loc.Instance.Format("StatusPlaying", item.Name));
             }
         }
     }
@@ -282,7 +282,7 @@ public sealed class AudioEngine : IDisposable
         {
             StopAllInternal();
         }
-        StatusChanged?.Invoke("Tüm sesler durduruldu.");
+        StatusChanged?.Invoke(Loc.Instance["StatusStoppedAll"]);
     }
 
     private void StopAllInternal()
@@ -330,14 +330,14 @@ public sealed class AudioEngine : IDisposable
             if (device.State != DeviceState.Active)
             {
                 device.Dispose();
-                StatusChanged?.Invoke($"{label} aktif değil.");
+                StatusChanged?.Invoke(Loc.Instance.Format("StatusDeviceInactive", label));
                 return null;
             }
             return new OutputPipeline(device);
         }
         catch (Exception ex)
         {
-            StatusChanged?.Invoke($"{label} başlatılamadı: {ex.Message}");
+            StatusChanged?.Invoke(Loc.Instance.Format("StatusDeviceStartFailed", label, ex.Message));
             return null;
         }
     }
@@ -351,7 +351,7 @@ public sealed class AudioEngine : IDisposable
             if (micDevice.State != DeviceState.Active)
             {
                 micDevice.Dispose();
-                StatusChanged?.Invoke("Seçili mikrofon aktif değil.");
+                StatusChanged?.Invoke(Loc.Instance["StatusMicInactive"]);
                 return;
             }
 
@@ -378,7 +378,7 @@ public sealed class AudioEngine : IDisposable
             {
                 if (e.Exception != null)
                 {
-                    StatusChanged?.Invoke($"Mikrofon akışı durdu: {e.Exception.Message}");
+                    StatusChanged?.Invoke(Loc.Instance.Format("StatusMicStopped", e.Exception.Message));
                 }
             };
 
@@ -391,12 +391,12 @@ public sealed class AudioEngine : IDisposable
 
             targetPipeline.AddInput(_micMixerInput);
             _micCapture.StartRecording();
-            StatusChanged?.Invoke($"Mikrofon mikseri aktif ({micDevice.FriendlyName} → Discord).");
+            StatusChanged?.Invoke(Loc.Instance.Format("StatusMicActive", micDevice.FriendlyName));
         }
         catch (Exception ex)
         {
             StopMicInternal();
-            StatusChanged?.Invoke($"Mikrofon başlatılamadı: {ex.Message}");
+            StatusChanged?.Invoke(Loc.Instance.Format("StatusMicFailed", ex.Message));
         }
     }
 
